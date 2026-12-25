@@ -1,0 +1,18 @@
+package views
+
+import "time"
+
+templ Home(uptime time.Duration) {
+	@layout("Uptime monitor") {
+		<h1>Uptime monitor</h1>
+		<p>No monitors yet.</p>
+		@Uptime(uptime)
+	}
+}
+
+// Uptime shows how long this server has been running and refreshes itself.
+templ Uptime(uptime time.Duration) {
+	<p class="muted" hx-get="/uptime" hx-trigger="every 2s" hx-swap="outerHTML">
+		Server up for { uptime.Truncate(time.Second).String() }
+	</p>
+}
