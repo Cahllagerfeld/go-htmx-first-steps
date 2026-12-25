@@ -11,3 +11,8 @@ devenv.local.yaml
 
 # Build output
 /bin/
+
+# Local database
+*.db
+*.db-shm
+*.db-wal

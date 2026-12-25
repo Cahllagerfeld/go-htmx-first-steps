@@ -1,0 +1,4 @@
+/* Tailwind input. Compiled to static/app.css. */
+@import "tailwindcss" source(none);
+@source "../internal/views/**/*.templ";
+@source "../internal/views/styles.go";

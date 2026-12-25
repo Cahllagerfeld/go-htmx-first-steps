@@ -1,0 +1,159 @@
+package views
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/Cahllagerfeld/go-htmx/internal/store"
+)
+
+// Intervals are the check intervals a user can choose from, in seconds.
+var Intervals = []int64{30, 60, 300, 900}
+
+// MonitorForm holds submitted values and their validation errors, so that a
+// rejected form can be shown again as the user left it.
+type MonitorForm struct {
+	Name     string
+	URL      string
+	Interval int64
+
+	NameError     string
+	URLError      string
+	IntervalError string
+}
+
+func (f MonitorForm) Valid() bool {
+	return f.NameError == "" && f.URLError == "" && f.IntervalError == ""
+}
+
+// NewMonitorForm returns an empty form with default values.
+func NewMonitorForm() MonitorForm {
+	return MonitorForm{Interval: 60}
+}
+
+const (
+	formClass  = "grid items-start gap-4 sm:grid-cols-[2fr_3fr_7rem_auto]"
+	labelClass = "grid gap-1.5 text-sm font-medium"
+	// The top margin lines the buttons up with the inputs, below the labels.
+	formActionsClass = "flex gap-1 sm:mt-6.5"
+)
+
+func intervalLabel(seconds int64) string {
+	if seconds < 60 {
+		return fmt.Sprintf("%d s", seconds)
+	}
+	return fmt.Sprintf("%d min", seconds/60)
+}
+
+func monitorPath(id int64) string {
+	return fmt.Sprintf("/monitors/%d", id)
+}
+
+templ CreateMonitorForm(form MonitorForm) {
+	<form class={ formClass, "p-4", cardClass } hx-post="/monitors" hx-swap="outerHTML" hx-disable="find button">
+		@monitorFields(form)
+		<div class={ formActionsClass }>
+			<button type="submit" class={ buttonClass, primaryClass }>Add monitor</button>
+		</div>
+	</form>
+}
+
+// MonitorCreated replaces the submitted form with an empty one and appends the
+// new monitor to the list.
+templ MonitorCreated(m store.Monitor) {
+	@CreateMonitorForm(NewMonitorForm())
+	<hx-partial hx-target="#monitors" hx-swap="beforeend">
+		@MonitorRow(m)
+	</hx-partial>
+}
+
+templ MonitorRow(m store.Monitor) {
+	<li class="flex items-center justify-between gap-4 p-4">
+		<div class="grid min-w-0 gap-0.5 wrap-anywhere">
+			<strong class="font-medium">{ m.Name }</strong>
+			<a class="text-sm text-emerald-700 hover:underline dark:text-emerald-400" href={ m.URL } target="_blank" rel="noopener noreferrer">{ m.URL }</a>
+			<span class={ mutedClass }>every { intervalLabel(m.IntervalSeconds) }</span>
+		</div>
+		<div class="flex shrink-0 gap-1">
+			<button
+				type="button"
+				class={ buttonClass, quietClass }
+				aria-label={ "Edit " + m.Name }
+				hx-get={ monitorPath(m.ID) + "/edit" }
+				hx-target="closest li"
+				hx-swap="outerHTML"
+			>Edit</button>
+			<button
+				type="button"
+				class={ buttonClass, dangerClass }
+				aria-label={ "Delete " + m.Name }
+				hx-delete={ monitorPath(m.ID) }
+				hx-target="closest li"
+				hx-swap="outerHTML"
+				hx-confirm="Delete this monitor?"
+			>Delete</button>
+		</div>
+	</li>
+}
+
+templ EditMonitorRow(id int64, form MonitorForm) {
+	<li class="p-4">
+		<form
+			class={ formClass }
+			hx-put={ monitorPath(id) }
+			hx-target="closest li"
+			hx-swap="outerHTML"
+			hx-disable="find button"
+		>
+			@monitorFields(form)
+			<div class={ formActionsClass }>
+				<button type="submit" class={ buttonClass, primaryClass }>Save</button>
+				<button
+					type="button"
+					class={ buttonClass, quietClass }
+					hx-get={ monitorPath(id) }
+					hx-target="closest li"
+					hx-swap="outerHTML"
+				>Cancel</button>
+			</div>
+		</form>
+	</li>
+}
+
+templ monitorFields(form MonitorForm) {
+	<label class={ labelClass }>
+		Name
+		<input class={ inputClass } name="name" value={ form.Name } maxlength="100" required aria-invalid={ strconv.FormatBool(form.NameError != "") }/>
+		@fieldError(form.NameError)
+	</label>
+	<label class={ labelClass }>
+		URL
+		<input
+			class={ inputClass }
+			type="url"
+			name="url"
+			value={ form.URL }
+			placeholder="https://example.com"
+			required
+			aria-invalid={ strconv.FormatBool(form.URLError != "") }
+		/>
+		@fieldError(form.URLError)
+	</label>
+	<label class={ labelClass }>
+		Check every
+		<select class={ inputClass } name="interval" aria-invalid={ strconv.FormatBool(form.IntervalError != "") }>
+			for _, seconds := range Intervals {
+				<option value={ strconv.FormatInt(seconds, 10) } selected?={ seconds == form.Interval }>
+					{ intervalLabel(seconds) }
+				</option>
+			}
+		</select>
+		@fieldError(form.IntervalError)
+	</label>
+}
+
+templ fieldError(message string) {
+	if message != "" {
+		<span class="font-normal text-red-700 dark:text-red-400">{ message }</span>
+	}
+}

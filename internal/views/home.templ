@@ -1,18 +1,28 @@
 package views
 
-import "time"
+import (
+	"time"
 
-templ Home(uptime time.Duration) {
+	"github.com/Cahllagerfeld/go-htmx/internal/store"
+)
+
+templ Home(uptime time.Duration, monitors []store.Monitor) {
 	@layout("Uptime monitor") {
-		<h1>Uptime monitor</h1>
-		<p>No monitors yet.</p>
+		<h1 class="text-2xl font-semibold tracking-tight">Uptime monitor</h1>
+		@CreateMonitorForm(NewMonitorForm())
+		<ul id="monitors" class={ "peer divide-y divide-zinc-200 not-has-[li]:hidden dark:divide-zinc-800", cardClass }>
+			for _, m := range monitors {
+				@MonitorRow(m)
+			}
+		</ul>
+		<p class={ "py-10 text-center peer-has-[li]:hidden", mutedClass }>No monitors yet.</p>
 		@Uptime(uptime)
 	}
 }
 
 // Uptime shows how long this server has been running and refreshes itself.
 templ Uptime(uptime time.Duration) {
-	<p class="muted" hx-get="/uptime" hx-trigger="every 2s" hx-swap="outerHTML">
+	<p class={ mutedClass } hx-get="/uptime" hx-trigger="every 2s" hx-swap="outerHTML">
 		Server up for { uptime.Truncate(time.Second).String() }
 	</p>
 }

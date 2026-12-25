@@ -1,0 +1,12 @@
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/store/migrations
+    queries: internal/store/queries.sql
+    gen:
+      go:
+        package: store
+        out: internal/store
+        emit_empty_slices: true
+        rename:
+          url: URL
