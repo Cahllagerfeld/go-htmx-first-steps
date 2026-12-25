@@ -4,9 +4,12 @@
 
 package store
 
-type Monitor struct {
-	ID              int64
-	Name            string
-	URL             string
-	IntervalSeconds int64
+type Book struct {
+	ID     int64
+	Title  string
+	Author string
+	ISBN   string
+	Status string
+	Notes  string
+	Cover  string
 }

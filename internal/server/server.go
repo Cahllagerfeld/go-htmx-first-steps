@@ -4,25 +4,22 @@ package server
 import (
 	"io/fs"
 	"net/http"
-	"time"
 
 	"github.com/a-h/templ"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
 	"github.com/Cahllagerfeld/go-htmx/internal/store"
-	"github.com/Cahllagerfeld/go-htmx/internal/views"
 )
 
 type handler struct {
-	queries   *store.Queries
-	startedAt time.Time
+	queries *store.Queries
 }
 
 // New returns an Echo instance with all routes registered. Files in static are
 // served under /static.
 func New(static fs.FS, queries *store.Queries) *echo.Echo {
-	h := &handler{queries: queries, startedAt: time.Now()}
+	h := &handler{queries: queries}
 
 	e := echo.New()
 	e.HTTPErrorHandler = handleError
@@ -33,28 +30,16 @@ func New(static fs.FS, queries *store.Queries) *echo.Echo {
 
 	e.StaticFS("/static", static)
 	e.GET("/", h.home)
-	e.GET("/uptime", h.uptime)
+	e.GET("/cover", h.previewCover)
 
-	e.POST("/monitors", h.createMonitor)
-	e.GET("/monitors/:id", h.showMonitor)
-	e.GET("/monitors/:id/edit", h.editMonitor)
-	e.PUT("/monitors/:id", h.updateMonitor)
-	e.DELETE("/monitors/:id", h.deleteMonitor)
+	e.GET("/books/new", h.newBook)
+	e.POST("/books", h.createBook)
+	e.GET("/books/:id/edit", h.editBook)
+	e.PUT("/books/:id", h.updateBook)
+	e.PATCH("/books/:id/status", h.updateBookStatus)
+	e.DELETE("/books/:id", h.deleteBook)
 
 	return e
-}
-
-func (h *handler) home(c *echo.Context) error {
-	monitors, err := h.queries.ListMonitors(c.Request().Context())
-	if err != nil {
-		return err
-	}
-	return render(c, http.StatusOK, views.Home(time.Since(h.startedAt), monitors))
-}
-
-// uptime returns only the uptime fragment, which htmx swaps into the page.
-func (h *handler) uptime(c *echo.Context) error {
-	return render(c, http.StatusOK, views.Uptime(time.Since(h.startedAt)))
 }
 
 // render buffers the component so that a failed render produces a clean error

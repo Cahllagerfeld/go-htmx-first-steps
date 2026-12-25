@@ -1,0 +1,118 @@
+package views
+
+// BookFormView is shown in the layout's dialog. On success the server only
+// announces that the books changed; app.js then closes the dialog.
+templ BookFormView(form BookForm) {
+	<form
+		if form.ID == 0 {
+			hx-post="/books"
+		} else {
+			hx-put={ bookPath(form.ID) }
+		}
+		hx-swap="outerHTML"
+		hx-disable="find [type=submit]"
+		class="p-5 sm:p-8"
+	>
+		<h2 class="mb-6 font-serif text-3xl leading-none">
+			if form.ID == 0 {
+				Add a book
+			} else {
+				Edit book
+			}
+		</h2>
+		<div class="grid gap-6 sm:grid-cols-[13rem_1fr] sm:gap-8">
+			<div class="grid content-start gap-5">
+				<div
+					class="mx-auto w-32 sm:w-full"
+					aria-hidden="true"
+					hx-get="/cover"
+					hx-trigger="input from:'closest form' delay:120ms"
+					hx-include="#dialog [data-cover]"
+					hx-sync="this:replace"
+					hx-swap="innerHTML"
+				>
+					@Cover(form.Title, form.Author, form.Status, form.Cover)
+				</div>
+				<fieldset>
+					<legend class="sr-only">Cover color</legend>
+					<div class="flex flex-wrap justify-center gap-2.5 sm:grid sm:grid-cols-6 sm:justify-items-center">
+						for _, c := range CoverColors {
+							<input
+								type="radio"
+								name="cover"
+								value={ c.Key }
+								checked?={ c.Key == form.Cover }
+								aria-label={ c.Name }
+								title={ c.Name }
+								data-cover
+								class={ "size-6 cursor-pointer appearance-none rounded-full outline-offset-2 checked:outline-2 checked:outline-ink focus-visible:outline-2 focus-visible:outline-soft", c.background }
+							/>
+						}
+					</div>
+					@fieldError(form.CoverError)
+				</fieldset>
+			</div>
+			<div class="grid content-start gap-4">
+				@field("Title", form.TitleError) {
+					<input name="title" value={ form.Title } maxlength="300" required autofocus data-cover autocomplete="off" class={ inputClass } { invalid(form.TitleError)... }/>
+				}
+				@field("Author", form.AuthorError) {
+					<input name="author" value={ form.Author } maxlength="300" required data-cover autocomplete="off" class={ inputClass } { invalid(form.AuthorError)... }/>
+				}
+				<div class="grid gap-4 sm:grid-cols-2">
+					@field("Status", form.StatusError) {
+						<select name="status" data-cover class={ inputClass, "h-10.5 sm:h-9.5" } { invalid(form.StatusError)... }>
+							@statusOptions(form.Status)
+						</select>
+					}
+					@field("ISBN (optional)", form.ISBNError) {
+						<input name="isbn" value={ form.ISBN } maxlength="20" autocomplete="off" class={ inputClass } { invalid(form.ISBNError)... }/>
+					}
+				</div>
+				@field("Notes (optional)", "") {
+					<textarea name="notes" rows="4" class={ inputClass }>{ form.Notes }</textarea>
+				}
+			</div>
+		</div>
+		<div class="mt-8 flex gap-2">
+			if form.ID != 0 {
+				<button
+					type="button"
+					class={ buttonClass, dangerClass, "-ml-4" }
+					hx-delete={ bookPath(form.ID) }
+					hx-swap="none"
+					hx-confirm="Delete this book from your shelf?"
+				>Delete</button>
+			}
+			<button type="button" class={ buttonClass, quietClass, "ml-auto" } onclick="this.closest('dialog').close()">Cancel</button>
+			<button type="submit" class={ buttonClass, primaryClass }>
+				if form.ID == 0 {
+					Add book
+				} else {
+					Save changes
+				}
+			</button>
+		</div>
+	</form>
+}
+
+templ field(label, message string) {
+	<label class="grid content-start gap-1.5 text-sm font-medium">
+		{ label }
+		{ children... }
+		@fieldError(message)
+	</label>
+}
+
+templ fieldError(message string) {
+	if message != "" {
+		<span class="field-error text-sm font-normal text-danger">{ message }</span>
+	}
+}
+
+func invalid(message string) templ.Attributes {
+	if message == "" {
+		return nil
+	}
+	return templ.Attributes{"aria-invalid": "true"}
+}

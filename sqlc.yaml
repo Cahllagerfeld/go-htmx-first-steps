@@ -9,4 +9,4 @@ sql:
         out: internal/store
         emit_empty_slices: true
         rename:
-          url: URL
+          isbn: ISBN

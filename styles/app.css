@@ -1,4 +1,89 @@
 /* Tailwind input. Compiled to static/app.css. */
 @import "tailwindcss" source(none);
 @source "../internal/views/**/*.templ";
-@source "../internal/views/styles.go";
+@source "../internal/views/*.go";
+@source not "../internal/views/*_templ.go";
+
+@font-face {
+	font-family: "EB Garamond";
+	font-weight: 400 800;
+	font-display: swap;
+	src: url("/static/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");
+	unicode-range: U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "EB Garamond";
+	font-weight: 400 800;
+	font-display: swap;
+	src: url("/static/fonts/eb-garamond-latin-ext-wght-normal.woff2") format("woff2");
+	unicode-range: U+0, U+D, U+20, U+A0, U+100-130, U+132-151, U+154-2BA, U+2BC-2BF, U+2C4, U+2C7-2CC, U+2CE-2D1, U+2DD-2DE, U+2E0-2E3, U+2F7, U+300-301, U+303-304, U+308-309, U+323, U+329, U+1D00-1D02, U+1D04-1D07, U+1D0A-1D0D, U+1D0F, U+1D18, U+1D1B-1D1C, U+1D20-1D22, U+1D26-1D2A, U+1D2C-1D2E, U+1D30-1D31, U+1D33-1D3A, U+1D3C, U+1D3E-1D43, U+1D47-1D4A, U+1D4D, U+1D4F-1D52, U+1D56-1D58, U+1D5B, U+1D61-1D65, U+1D6A, U+1D9C, U+1D9E, U+1DA0, U+1DBB, U+1DBE, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A1, U+20A3-20A9, U+20AB, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BC-20BD, U+2113, U+2C60-2C7F, U+A726-A731, U+A742-A743, U+A749, U+A751, U+A753, U+A757, U+A759, U+A76B, U+A78D-A78E, U+A7AA, U+A7FB-A7FF;
+}
+
+@font-face {
+	font-family: "Hanken Grotesk";
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("/static/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2");
+	unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+	font-family: "Hanken Grotesk";
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("/static/fonts/hanken-grotesk-latin-ext-wght-normal.woff2") format("woff2");
+	unicode-range: U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D, U+1A0-1A1, U+1AF-1B0, U+1CD-1D4, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237, U+259, U+272, U+2C7, U+2DD, U+2F5-2F6, U+300-301, U+303-304, U+308-309, U+323, U+1E20-1E21, U+1E44-1E45, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB, U+20B1, U+20B3-20B4, U+20B8, U+20BD;
+}
+
+@theme {
+	--font-sans: "Hanken Grotesk", system-ui, sans-serif;
+	--font-serif: "EB Garamond", Garamond, Georgia, serif;
+
+	/* The page stays neutral so that the covers carry the color. */
+	--color-ground: light-dark(#f3f4f4, #131516);
+	--color-surface: light-dark(#ffffff, #1c1f20);
+	--color-ink: light-dark(#17191a, #eceeee);
+	--color-soft: light-dark(#5a6163, #9ba3a5);
+	--color-line: light-dark(#d5d9da, #343a3c);
+	--color-danger: light-dark(#b3191f, #ff8f8a);
+
+	/* Book covers, in spectrum order. See internal/views/covers.go. */
+	--color-cover-ink: #15130f;
+	--color-cover-violet: #4b2e83;
+	--color-cover-ultramarine: #1f3fa8;
+	--color-cover-azure: #1a6cb8;
+	--color-cover-petrol: #0b6470;
+	--color-cover-green: #1c7443;
+	--color-cover-apple: #a9c23f;
+	--color-cover-yellow: #f5d21f;
+	--color-cover-marigold: #f2a516;
+	--color-cover-orange: #ea6a20;
+	--color-cover-red: #c8242a;
+	--color-cover-raspberry: #b01657;
+	--color-cover-plum: #6e1e5b;
+}
+
+/* Books glide to their new place when the shelf changes.
+   Only the books are animated: elements that take part in a transition can't be
+   clicked until it is over. */
+:root {
+	view-transition-name: none;
+}
+
+::view-transition {
+	pointer-events: none;
+}
+
+::view-transition-group(*) {
+	animation-duration: 220ms;
+	animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
+	}
+}

@@ -1,19 +1,24 @@
--- name: ListMonitors :many
-SELECT * FROM monitors ORDER BY id;
+-- name: ListBooks :many
+SELECT * FROM books ORDER BY id DESC;
 
--- name: GetMonitor :one
-SELECT * FROM monitors WHERE id = ?;
+-- name: GetBook :one
+SELECT * FROM books WHERE id = ?;
 
--- name: CreateMonitor :one
-INSERT INTO monitors (name, url, interval_seconds)
-VALUES (?, ?, ?)
+-- name: GetLastCover :one
+SELECT cover FROM books ORDER BY id DESC LIMIT 1;
+
+-- name: CreateBook :one
+INSERT INTO books (title, author, isbn, status, notes, cover)
+VALUES (?, ?, ?, ?, ?, ?)
 RETURNING *;
 
--- name: UpdateMonitor :one
-UPDATE monitors
-SET name = ?, url = ?, interval_seconds = ?
-WHERE id = ?
-RETURNING *;
+-- name: UpdateBook :execrows
+UPDATE books
+SET title = ?, author = ?, isbn = ?, status = ?, notes = ?, cover = ?
+WHERE id = ?;
 
--- name: DeleteMonitor :exec
-DELETE FROM monitors WHERE id = ?;
+-- name: UpdateBookStatus :execrows
+UPDATE books SET status = ? WHERE id = ?;
+
+-- name: DeleteBook :exec
+DELETE FROM books WHERE id = ?;
