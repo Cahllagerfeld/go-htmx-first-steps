@@ -10,8 +10,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/store"
-	"github.com/Cahllagerfeld/go-htmx/internal/views"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/store"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/views"
 )
 
 const maxTextLength = 300

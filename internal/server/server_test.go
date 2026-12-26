@@ -9,8 +9,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/store"
-	"github.com/Cahllagerfeld/go-htmx/internal/views"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/store"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/views"
 )
 
 func newTestServer(t *testing.T) (http.Handler, *store.Queries) {

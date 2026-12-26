@@ -9,7 +9,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/store"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/store"
 )
 
 type handler struct {

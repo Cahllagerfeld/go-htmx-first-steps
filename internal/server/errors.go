@@ -7,7 +7,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/views"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/views"
 )
 
 // handleError renders errors as HTML. htmx 4 swaps error responses into the
