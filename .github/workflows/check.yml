@@ -19,8 +19,10 @@ jobs:
       - uses: cachix/cachix-action@v18
         with:
           name: devenv
+      # From a stable release, because the latest devenv in nixpkgs is not always
+      # available prebuilt and can fail to compile.
       - name: Install devenv
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add github:NixOS/nixpkgs/nixos-26.11#devenv
       - name: Check
         run: devenv shell -- check
       - name: Build
