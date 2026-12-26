@@ -1,28 +1,191 @@
 package views
 
 import (
-	"time"
+	"fmt"
+	"strconv"
 
 	"github.com/Cahllagerfeld/go-htmx/internal/store"
 )
 
-templ Home(uptime time.Duration, monitors []store.Monitor) {
-	@layout("Uptime monitor") {
-		<h1 class="text-2xl font-semibold tracking-tight">Uptime monitor</h1>
-		@CreateMonitorForm(NewMonitorForm())
-		<ul id="monitors" class={ "peer divide-y divide-zinc-200 not-has-[li]:hidden dark:divide-zinc-800", cardClass }>
-			for _, m := range monitors {
-				@MonitorRow(m)
-			}
-		</ul>
-		<p class={ "py-10 text-center peer-has-[li]:hidden", mutedClass }>No monitors yet.</p>
-		@Uptime(uptime)
+templ Home(shelf Shelf) {
+	@layout("Bookshelf") {
+		<header class="flex flex-wrap items-center gap-x-6 gap-y-5">
+			<h1 class="mr-auto font-serif text-5xl leading-none tracking-tight sm:text-6xl">Bookshelf</h1>
+			<form
+				id="search"
+				role="search"
+				action="/"
+				class="order-last w-full sm:order-none sm:w-64"
+				hx-get="/"
+				hx-trigger="input delay:200ms, submit"
+				hx-target="#shelf"
+				hx-select="#shelf"
+				hx-swap="outerHTML"
+				hx-sync="this:replace"
+				hx-replace-url="true"
+			>
+				<input
+					type="search"
+					name="q"
+					value={ shelf.Filter.Query }
+					placeholder="Search title or author"
+					aria-label="Search title or author"
+					autocomplete="off"
+					class={ inputClass }
+				/>
+			</form>
+			@addButton()
+		</header>
+		@shelfSection(shelf)
 	}
 }
 
-// Uptime shows how long this server has been running and refreshes itself.
-templ Uptime(uptime time.Duration) {
-	<p class={ mutedClass } hx-get="/uptime" hx-trigger="every 2s" hx-swap="outerHTML">
-		Server up for { uptime.Truncate(time.Second).String() }
-	</p>
+templ addButton() {
+	<button
+		type="button"
+		class={ buttonClass, primaryClass }
+		hx-get="/books/new"
+		hx-target="#dialog-content"
+		hx-swap="innerHTML"
+	>Add book</button>
+}
+
+// shelfSection reloads itself with its current filter whenever a book changes.
+templ shelfSection(shelf Shelf) {
+	<section
+		id="shelf"
+		aria-label="Books"
+		hx-get={ shelf.Filter.URL() }
+		hx-trigger="booksChanged from:body"
+		hx-target="#shelf"
+		hx-select="#shelf"
+		hx-swap="outerHTML transition:true"
+	>
+		// Keeps the status while searching. The search form is outside of the
+		// shelf so that typing is not interrupted.
+		if shelf.Filter.Status != "" {
+			<input type="hidden" name="status" value={ shelf.Filter.Status } form="search"/>
+		}
+		<nav aria-label="Status" class="mt-8 mb-10 flex gap-6 overflow-x-auto border-b border-line sm:mt-10">
+			@statusTab(shelf, "", "All")
+			for _, s := range Statuses {
+				@statusTab(shelf, s.Key, s.Label)
+			}
+		</nav>
+		if len(shelf.Books) > 0 {
+			<ul class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-5 gap-y-8 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] sm:gap-x-8 sm:gap-y-10">
+				for _, b := range shelf.Books {
+					@bookCard(b, len(shelf.Books))
+				}
+			</ul>
+		} else {
+			@emptyShelf(shelf.Filter)
+		}
+	</section>
+}
+
+templ statusTab(shelf Shelf, status, label string) {
+	<a
+		id={ "tab-" + status }
+		href={ shelf.Filter.withStatus(status).URL() }
+		hx-get={ shelf.Filter.withStatus(status).URL() }
+		hx-target="#shelf"
+		hx-select="#shelf"
+		hx-swap="outerHTML transition:true"
+		hx-push-url="true"
+		if shelf.Filter.Status == status {
+			aria-current="true"
+		}
+		class="-mb-px flex shrink-0 gap-1.5 border-b-2 border-transparent pb-3 text-sm font-medium text-soft hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-[current]:border-ink aria-[current]:text-ink"
+	>
+		{ label }
+		<span class="font-normal text-soft tabular-nums">{ strconv.Itoa(shelf.Counts[status]) }</span>
+	</a>
+}
+
+templ bookCard(b store.Book, visible int) {
+	<li style={ transitionStyle(b.ID, visible) }>
+		<button
+			id={ fmt.Sprintf("book-%d", b.ID) }
+			type="button"
+			aria-label={ fmt.Sprintf("Edit %s by %s", b.Title, b.Author) }
+			class={ "block w-full cursor-pointer rounded-xs text-left transition-transform duration-200 motion-safe:hover:-translate-y-1.5", focusClass }
+			hx-get={ bookPath(b.ID) + "/edit" }
+			hx-target="#dialog-content"
+			hx-swap="innerHTML"
+		>
+			@Cover(b.Title, b.Author, b.Status, b.Cover)
+		</button>
+		<select
+			id={ fmt.Sprintf("status-%d", b.ID) }
+			name="status"
+			aria-label={ "Status of " + b.Title }
+			class={ "mt-3 -ml-1 field-sizing-content max-w-full cursor-pointer rounded-sm bg-transparent py-0.5 text-sm text-soft hover:text-ink", focusClass }
+			hx-patch={ bookPath(b.ID) + "/status" }
+			hx-swap="none"
+		>
+			@statusOptions(b.Status)
+		</select>
+	</li>
+}
+
+templ statusOptions(selected string) {
+	for _, s := range Statuses {
+		<option class="bg-surface text-ink" value={ s.Key } selected?={ s.Key == selected }>{ s.Label }</option>
+	}
+}
+
+templ emptyShelf(filter Filter) {
+	<div class="flex flex-col items-center gap-6 py-10 text-center">
+		if filter.Query != "" {
+			<p class="font-serif text-3xl text-balance">No books match “{ filter.Query }”</p>
+			<a href="/" class={ buttonClass, quietClass }>Show all books</a>
+		} else if filter.Status != "" {
+			<p class="font-serif text-3xl text-balance">Nothing here yet</p>
+			<p class="text-soft">Change a book's status below its cover to move it here.</p>
+		} else {
+			<div class="flex items-end" aria-hidden="true">
+				for i, c := range CoverColors {
+					<span class={ "w-5 rounded-t-xs sm:w-7", c.background, spineHeight(i) }></span>
+				}
+			</div>
+			<p class="font-serif text-3xl text-balance">Your shelf is waiting for its first book</p>
+			@addButton()
+		}
+	</div>
+}
+
+func spineHeight(i int) string {
+	return []string{"h-32", "h-28", "h-36", "h-30", "h-34"}[i%5]
+}
+
+// Cover draws a book cover from the book's details. All sizes are relative to
+// its width, so it can be shown at any size. It only uses inline elements,
+// because it is also shown inside a button.
+templ Cover(title, author, status, color string) {
+	<span class={ "@container relative block aspect-[2/3] overflow-hidden rounded-xs font-serif shadow-lg ring-1 shadow-black/20 ring-black/10 ring-inset", coverClass(color) }>
+		<span class="absolute inset-y-0 left-0 w-[7%] bg-linear-to-r from-black/15 via-white/10 to-black/10"></span>
+		<span class="flex h-full flex-col pt-[11cqw] pr-[8cqw] pb-[8cqw] pl-[13cqw]">
+			<span class={ "line-clamp-2 text-[8.5cqw] leading-[1.15] wrap-anywhere", templ.KV("pr-[14cqw]", status == "reading"), templ.KV("opacity-60", author == "") }>
+				{ orPlaceholder(author, "Author") }
+			</span>
+			<span class="mt-[5cqw] border-t border-current"></span>
+			<span class={ "mt-[4cqw] line-clamp-6 pb-[2cqw] leading-[1.04] tracking-tight wrap-anywhere", titleSizeClass(title), templ.KV("opacity-60", title == "") }>
+				{ orPlaceholder(title, "Title") }
+			</span>
+			<span class="mt-[4cqw] border-t border-current"></span>
+			<span class="mt-auto border-t border-current"></span>
+		</span>
+		// A ribbon marks the book you are reading.
+		if status == "reading" {
+			<span class="absolute top-0 right-[9cqw] h-[27cqw] w-[9cqw] bg-current [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)]"></span>
+		}
+	</span>
+}
+
+func orPlaceholder(s, placeholder string) string {
+	if s == "" {
+		return placeholder
+	}
+	return s
 }

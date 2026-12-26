@@ -1,6 +1,6 @@
 # go-htmx
 
-A self-hosted uptime monitor built with Go, [Echo](https://echo.labstack.com),
+A bookshelf for your books at home, built with Go, [Echo](https://echo.labstack.com),
 [templ](https://templ.guide), [htmx](https://htmx.org),
 [Tailwind CSS](https://tailwindcss.com) and SQLite.
 
@@ -28,7 +28,7 @@ generate && go build -o bin/go-htmx .
 ```
 
 The server listens on `localhost:8080`; set `ADDR` to change it. Data is stored
-in `uptime.db` in the working directory; set `DB_PATH` to change it.
+in `books.db` in the working directory; set `DB_PATH` to change it.
 
 ## Database
 
@@ -43,4 +43,4 @@ Queries are written in SQL and turned into Go by [sqlc](https://sqlc.dev). Run
 - `internal/store`: SQLite access and migrations
 - `internal/views`: templ components
 - `styles`: Tailwind input
-- `static`: compiled CSS and the vendored htmx 4.0.2
+- `static`: compiled CSS, a little JavaScript, fonts and the vendored htmx 4.0.2

@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/Cahllagerfeld/go-htmx/internal/store"
+	"github.com/Cahllagerfeld/go-htmx/internal/views"
 )
 
 func newTestServer(t *testing.T) (http.Handler, *store.Queries) {
@@ -48,118 +49,195 @@ func expect(t *testing.T, rec *httptest.ResponseRecorder, status int, contains .
 	}
 }
 
-func createExample(t *testing.T, queries *store.Queries) store.Monitor {
+func expectChanged(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	m, err := queries.CreateMonitor(t.Context(), store.CreateMonitorParams{
-		Name: "Example", URL: "https://example.com", IntervalSeconds: 60,
+	expect(t, rec, http.StatusNoContent)
+	if got := rec.Header().Get("HX-Trigger"); got != "booksChanged" {
+		t.Errorf("HX-Trigger = %q, want booksChanged", got)
+	}
+}
+
+func addBook(t *testing.T, queries *store.Queries, title, author, status string) store.Book {
+	t.Helper()
+	b, err := queries.CreateBook(t.Context(), store.CreateBookParams{
+		Title: title, Author: author, Status: status, Cover: "violet",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m
+	return b
 }
 
-func monitorForm(name, rawURL, interval string) url.Values {
-	return url.Values{"name": {name}, "url": {rawURL}, "interval": {interval}}
-}
-
-func TestPages(t *testing.T) {
-	h, queries := newTestServer(t)
-	createExample(t, queries)
-
-	expect(t, request(h, "GET", "/", nil), http.StatusOK, "<html", "https://example.com", "every 1 min")
-	expect(t, request(h, "GET", "/static/app.css", nil), http.StatusOK, "body{}")
-
-	rec := request(h, "GET", "/uptime", nil)
-	expect(t, rec, http.StatusOK, `hx-get="/uptime"`)
-	if strings.Contains(rec.Body.String(), "<html") {
-		t.Error("/uptime returned a full page instead of a fragment")
-	}
-}
-
-func TestCreateMonitor(t *testing.T) {
-	h, queries := newTestServer(t)
-
-	rec := request(h, "POST", "/monitors", monitorForm("  <b>Blog</b> ", "https://example.com/blog", "300"))
-	expect(t, rec, http.StatusOK, `hx-target="#monitors"`, "&lt;b&gt;Blog&lt;/b&gt;", "every 5 min")
-
-	monitors, err := queries.ListMonitors(t.Context())
+func listBooks(t *testing.T, queries *store.Queries) []store.Book {
+	t.Helper()
+	books, err := queries.ListBooks(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := store.Monitor{ID: 1, Name: "<b>Blog</b>", URL: "https://example.com/blog", IntervalSeconds: 300}
-	if len(monitors) != 1 || monitors[0] != want {
-		t.Errorf("stored %+v, want only %+v", monitors, want)
+	return books
+}
+
+// bookForm returns valid form values with one of them changed.
+func bookForm(key, value string) url.Values {
+	form := url.Values{
+		"title": {"Momo"}, "author": {"Michael Ende"}, "isbn": {"978-3-522-20255-8"},
+		"status": {"reading"}, "notes": {"From Oma"}, "cover": {"petrol"},
+	}
+	form.Set(key, value)
+	return form
+}
+
+func TestShelfFilters(t *testing.T) {
+	h, queries := newTestServer(t)
+	addBook(t, queries, "Über den Fluss", "Ann Ode", "read")
+	addBook(t, queries, "Der Prozess", "Franz Kafka", "want")
+	addBook(t, queries, "Das Schloss", "Franz Kafka", "read")
+
+	tests := []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{"Das Schloss", "Der Prozess", "Über den Fluss"}},
+		{"?q=über", []string{"Über den Fluss"}},
+		{"?q=ÜBER+ode", []string{"Über den Fluss"}},
+		{"?q=kafka", []string{"Das Schloss", "Der Prozess"}},
+		{"?q=kafka&status=read", []string{"Das Schloss"}},
+		{"?status=want", []string{"Der Prozess"}},
+		{"?status=reading", nil},
+		{"?status=unknown", []string{"Das Schloss", "Der Prozess", "Über den Fluss"}},
+		{"?q=%25", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			rec := request(h, "GET", "/"+tt.query, nil)
+			expect(t, rec, http.StatusOK, "<html", `id="shelf"`)
+			if got := strings.Count(rec.Body.String(), `id="book-`); got != len(tt.want) {
+				t.Errorf("found %d books, want %d", got, len(tt.want))
+			}
+			expect(t, rec, http.StatusOK, tt.want...)
+		})
 	}
 }
 
-func TestInvalidMonitorIsRejected(t *testing.T) {
+func TestCountsFollowTheQueryButNotTheStatus(t *testing.T) {
+	books := []store.Book{
+		{Title: "A", Author: "X", Status: "read"},
+		{Title: "B", Author: "X", Status: "want"},
+		{Title: "C", Author: "Y", Status: "read"},
+	}
+	shelf := filterBooks(books, views.Filter{Query: "x", Status: "want"})
+	if len(shelf.Books) != 1 || shelf.Counts[""] != 2 || shelf.Counts["read"] != 1 || shelf.Counts["want"] != 1 {
+		t.Errorf("got %d books and counts %v", len(shelf.Books), shelf.Counts)
+	}
+}
+
+func TestCreateBook(t *testing.T) {
+	h, queries := newTestServer(t)
+	expectChanged(t, request(h, "POST", "/books", bookForm("title", "  <b>Momo</b> ")))
+
+	want := store.Book{
+		ID: 1, Title: "<b>Momo</b>", Author: "Michael Ende", ISBN: "9783522202558",
+		Status: "reading", Notes: "From Oma", Cover: "petrol",
+	}
+	if books := listBooks(t, queries); len(books) != 1 || books[0] != want {
+		t.Errorf("stored %+v, want only %+v", books, want)
+	}
+	expect(t, request(h, "GET", "/", nil), http.StatusOK, "&lt;b&gt;Momo&lt;/b&gt;")
+}
+
+func TestNewBookTakesTheNextColor(t *testing.T) {
+	h, queries := newTestServer(t)
+	checked := func(color string) string { return `value="` + color + `" checked` }
+
+	expect(t, request(h, "GET", "/books/new", nil), http.StatusOK, checked("violet"))
+	addBook(t, queries, "Momo", "Michael Ende", "read") // violet
+	expect(t, request(h, "GET", "/books/new", nil), http.StatusOK, checked("ultramarine"))
+}
+
+func TestInvalidBookIsRejected(t *testing.T) {
 	tests := []struct {
-		name    string
-		form    url.Values
-		message string
+		key, value, message string
 	}{
-		{"blank name", monitorForm("  ", "https://example.com", "60"), "Enter a name"},
-		{"long name", monitorForm(strings.Repeat("ä", 101), "https://example.com", "60"), "Use at most 100 characters"},
-		{"missing scheme", monitorForm("Blog", "example.com", "60"), "Enter a full URL"},
-		{"other scheme", monitorForm("Blog", "javascript:alert(1)", "60"), "Enter a full URL"},
-		{"no host", monitorForm("Blog", "https://:443", "60"), "Enter a full URL"},
-		{"unknown interval", monitorForm("Blog", "https://example.com", "1"), "Choose one of the intervals"},
-		{"empty form", url.Values{}, "Enter a name"},
+		{"title", "  ", "Enter a title"},
+		{"title", strings.Repeat("ä", 301), "Use at most 300 characters"},
+		{"author", "", "Enter an author"},
+		{"isbn", "978-3-522-20255-9", "This ISBN is not valid"},
+		{"status", "lost", "Choose one of the statuses"},
+		{"cover", "beige", "Choose one of the colors"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+		t.Run(tt.message, func(t *testing.T) {
 			h, queries := newTestServer(t)
-			existing := createExample(t, queries)
+			existing := addBook(t, queries, "Existing", "Someone", "read")
+			form := bookForm(tt.key, tt.value)
 
-			expect(t, request(h, "POST", "/monitors", tt.form), http.StatusUnprocessableEntity, tt.message, `hx-post="/monitors"`)
-			expect(t, request(h, "PUT", "/monitors/1", tt.form), http.StatusUnprocessableEntity, tt.message, `hx-put="/monitors/1"`)
-
-			monitors, err := queries.ListMonitors(t.Context())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(monitors) != 1 || monitors[0] != existing {
-				t.Errorf("monitors changed to %+v", monitors)
+			expect(t, request(h, "POST", "/books", form), http.StatusUnprocessableEntity, tt.message, `hx-post="/books"`, "From Oma")
+			expect(t, request(h, "PUT", "/books/1", form), http.StatusUnprocessableEntity, tt.message, `hx-put="/books/1"`, "From Oma")
+			if books := listBooks(t, queries); len(books) != 1 || books[0] != existing {
+				t.Errorf("books changed to %+v", books)
 			}
 		})
 	}
 }
 
-func TestEditMonitor(t *testing.T) {
-	h, queries := newTestServer(t)
-	createExample(t, queries)
-
-	expect(t, request(h, "GET", "/monitors/1/edit", nil), http.StatusOK, `hx-put="/monitors/1"`, `value="Example"`)
-	expect(t, request(h, "PUT", "/monitors/1", monitorForm("Renamed", "http://localhost:3000", "30")), http.StatusOK, "Renamed")
-	expect(t, request(h, "GET", "/monitors/1", nil), http.StatusOK, "Renamed", "http://localhost:3000", "every 30 s")
-}
-
-func TestDeleteMonitor(t *testing.T) {
-	h, queries := newTestServer(t)
-	createExample(t, queries)
-
-	for range 2 { // deleting twice is fine
-		rec := request(h, "DELETE", "/monitors/1", nil)
-		expect(t, rec, http.StatusOK)
-		if rec.Body.Len() != 0 {
-			t.Errorf("expected an empty body, got %q", rec.Body)
+func TestValidISBN(t *testing.T) {
+	for isbn, want := range map[string]bool{
+		"9783522202558": true,
+		"9783522202559": false,
+		"0306406152":    true,
+		"080442957X":    true,
+		"08044295X7":    false,
+		"978352220255X": false,
+		"123":           false,
+		"":              false,
+	} {
+		if got := validISBN(isbn); got != want {
+			t.Errorf("validISBN(%q) = %v, want %v", isbn, got, want)
 		}
 	}
-	expect(t, request(h, "GET", "/monitors/1", nil), http.StatusNotFound)
+}
+
+func TestEditBook(t *testing.T) {
+	h, queries := newTestServer(t)
+	addBook(t, queries, "Existing", "Someone", "want")
+
+	expect(t, request(h, "GET", "/books/1/edit", nil), http.StatusOK, `hx-put="/books/1"`, `value="Existing"`)
+	expectChanged(t, request(h, "PUT", "/books/1", bookForm("title", "Renamed")))
+	expectChanged(t, request(h, "PATCH", "/books/1/status", url.Values{"status": {"read"}}))
+
+	want := store.Book{
+		ID: 1, Title: "Renamed", Author: "Michael Ende", ISBN: "9783522202558",
+		Status: "read", Notes: "From Oma", Cover: "petrol",
+	}
+	if books := listBooks(t, queries); books[0] != want {
+		t.Errorf("stored %+v, want %+v", books[0], want)
+	}
+	expect(t, request(h, "PATCH", "/books/1/status", url.Values{"status": {"lost"}}), http.StatusUnprocessableEntity)
+}
+
+func TestDeleteBook(t *testing.T) {
+	h, queries := newTestServer(t)
+	addBook(t, queries, "Existing", "Someone", "want")
+
+	for range 2 { // deleting twice is fine
+		expectChanged(t, request(h, "DELETE", "/books/1", nil))
+	}
+	if books := listBooks(t, queries); len(books) != 0 {
+		t.Errorf("books left: %+v", books)
+	}
 }
 
 func TestErrors(t *testing.T) {
 	h, _ := newTestServer(t)
 
-	for _, method := range []string{"GET", "PUT"} {
-		rec := request(h, method, "/monitors/99", monitorForm("Blog", "https://example.com", "60"))
-		expect(t, rec, http.StatusNotFound, "This monitor no longer exists")
+	for _, r := range [][2]string{{"GET", "/books/99/edit"}, {"PUT", "/books/99"}, {"PATCH", "/books/99/status"}} {
+		rec := request(h, r[0], r[1], bookForm("title", "Momo"))
+		expect(t, rec, http.StatusNotFound, "no longer on your shelf")
 		if got := rec.Header().Get("HX-Retarget"); got != "#flash" {
-			t.Errorf("%s: HX-Retarget = %q, want #flash", method, got)
+			t.Errorf("%s %s: HX-Retarget = %q, want #flash", r[0], r[1], got)
 		}
 	}
-	expect(t, request(h, "GET", "/monitors/abc", nil), http.StatusBadRequest)
+	expect(t, request(h, "GET", "/books/abc/edit", nil), http.StatusBadRequest)
 
 	// A normal page load gets a full error page.
 	rec := httptest.NewRecorder()
@@ -173,14 +251,14 @@ func TestErrors(t *testing.T) {
 func TestCrossOriginWritesAreBlocked(t *testing.T) {
 	h, queries := newTestServer(t)
 
-	req := httptest.NewRequest("POST", "/monitors", strings.NewReader(monitorForm("Evil", "https://example.com", "60").Encode()))
+	req := httptest.NewRequest("POST", "/books", strings.NewReader(bookForm("title", "Evil").Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	expect(t, rec, http.StatusForbidden)
 
-	if monitors, _ := queries.ListMonitors(t.Context()); len(monitors) != 0 {
-		t.Errorf("cross-origin request created %+v", monitors)
+	if books := listBooks(t, queries); len(books) != 0 {
+		t.Errorf("cross-origin request created %+v", books)
 	}
 }

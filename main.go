@@ -29,7 +29,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := store.Open(ctx, cmp.Or(os.Getenv("DB_PATH"), "uptime.db"))
+	db, err := store.Open(ctx, cmp.Or(os.Getenv("DB_PATH"), "books.db"))
 	if err != nil {
 		return err
 	}

@@ -9,73 +9,103 @@ import (
 	"context"
 )
 
-const createMonitor = `-- name: CreateMonitor :one
-INSERT INTO monitors (name, url, interval_seconds)
-VALUES (?, ?, ?)
-RETURNING id, name, url, interval_seconds
+const createBook = `-- name: CreateBook :one
+INSERT INTO books (title, author, isbn, status, notes, cover)
+VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id, title, author, isbn, status, notes, cover
 `
 
-type CreateMonitorParams struct {
-	Name            string
-	URL             string
-	IntervalSeconds int64
+type CreateBookParams struct {
+	Title  string
+	Author string
+	ISBN   string
+	Status string
+	Notes  string
+	Cover  string
 }
 
-func (q *Queries) CreateMonitor(ctx context.Context, arg CreateMonitorParams) (Monitor, error) {
-	row := q.db.QueryRowContext(ctx, createMonitor, arg.Name, arg.URL, arg.IntervalSeconds)
-	var i Monitor
+func (q *Queries) CreateBook(ctx context.Context, arg CreateBookParams) (Book, error) {
+	row := q.db.QueryRowContext(ctx, createBook,
+		arg.Title,
+		arg.Author,
+		arg.ISBN,
+		arg.Status,
+		arg.Notes,
+		arg.Cover,
+	)
+	var i Book
 	err := row.Scan(
 		&i.ID,
-		&i.Name,
-		&i.URL,
-		&i.IntervalSeconds,
+		&i.Title,
+		&i.Author,
+		&i.ISBN,
+		&i.Status,
+		&i.Notes,
+		&i.Cover,
 	)
 	return i, err
 }
 
-const deleteMonitor = `-- name: DeleteMonitor :exec
-DELETE FROM monitors WHERE id = ?
+const deleteBook = `-- name: DeleteBook :exec
+DELETE FROM books WHERE id = ?
 `
 
-func (q *Queries) DeleteMonitor(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteMonitor, id)
+func (q *Queries) DeleteBook(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteBook, id)
 	return err
 }
 
-const getMonitor = `-- name: GetMonitor :one
-SELECT id, name, url, interval_seconds FROM monitors WHERE id = ?
+const getBook = `-- name: GetBook :one
+SELECT id, title, author, isbn, status, notes, cover FROM books WHERE id = ?
 `
 
-func (q *Queries) GetMonitor(ctx context.Context, id int64) (Monitor, error) {
-	row := q.db.QueryRowContext(ctx, getMonitor, id)
-	var i Monitor
+func (q *Queries) GetBook(ctx context.Context, id int64) (Book, error) {
+	row := q.db.QueryRowContext(ctx, getBook, id)
+	var i Book
 	err := row.Scan(
 		&i.ID,
-		&i.Name,
-		&i.URL,
-		&i.IntervalSeconds,
+		&i.Title,
+		&i.Author,
+		&i.ISBN,
+		&i.Status,
+		&i.Notes,
+		&i.Cover,
 	)
 	return i, err
 }
 
-const listMonitors = `-- name: ListMonitors :many
-SELECT id, name, url, interval_seconds FROM monitors ORDER BY id
+const getLastCover = `-- name: GetLastCover :one
+SELECT cover FROM books ORDER BY id DESC LIMIT 1
 `
 
-func (q *Queries) ListMonitors(ctx context.Context) ([]Monitor, error) {
-	rows, err := q.db.QueryContext(ctx, listMonitors)
+func (q *Queries) GetLastCover(ctx context.Context) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLastCover)
+	var cover string
+	err := row.Scan(&cover)
+	return cover, err
+}
+
+const listBooks = `-- name: ListBooks :many
+SELECT id, title, author, isbn, status, notes, cover FROM books ORDER BY id DESC
+`
+
+func (q *Queries) ListBooks(ctx context.Context) ([]Book, error) {
+	rows, err := q.db.QueryContext(ctx, listBooks)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Monitor{}
+	items := []Book{}
 	for rows.Next() {
-		var i Monitor
+		var i Book
 		if err := rows.Scan(
 			&i.ID,
-			&i.Name,
-			&i.URL,
-			&i.IntervalSeconds,
+			&i.Title,
+			&i.Author,
+			&i.ISBN,
+			&i.Status,
+			&i.Notes,
+			&i.Cover,
 		); err != nil {
 			return nil, err
 		}
@@ -90,33 +120,51 @@ func (q *Queries) ListMonitors(ctx context.Context) ([]Monitor, error) {
 	return items, nil
 }
 
-const updateMonitor = `-- name: UpdateMonitor :one
-UPDATE monitors
-SET name = ?, url = ?, interval_seconds = ?
+const updateBook = `-- name: UpdateBook :execrows
+UPDATE books
+SET title = ?, author = ?, isbn = ?, status = ?, notes = ?, cover = ?
 WHERE id = ?
-RETURNING id, name, url, interval_seconds
 `
 
-type UpdateMonitorParams struct {
-	Name            string
-	URL             string
-	IntervalSeconds int64
-	ID              int64
+type UpdateBookParams struct {
+	Title  string
+	Author string
+	ISBN   string
+	Status string
+	Notes  string
+	Cover  string
+	ID     int64
 }
 
-func (q *Queries) UpdateMonitor(ctx context.Context, arg UpdateMonitorParams) (Monitor, error) {
-	row := q.db.QueryRowContext(ctx, updateMonitor,
-		arg.Name,
-		arg.URL,
-		arg.IntervalSeconds,
+func (q *Queries) UpdateBook(ctx context.Context, arg UpdateBookParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateBook,
+		arg.Title,
+		arg.Author,
+		arg.ISBN,
+		arg.Status,
+		arg.Notes,
+		arg.Cover,
 		arg.ID,
 	)
-	var i Monitor
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.URL,
-		&i.IntervalSeconds,
-	)
-	return i, err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateBookStatus = `-- name: UpdateBookStatus :execrows
+UPDATE books SET status = ? WHERE id = ?
+`
+
+type UpdateBookStatusParams struct {
+	Status string
+	ID     int64
+}
+
+func (q *Queries) UpdateBookStatus(ctx context.Context, arg UpdateBookStatusParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateBookStatus, arg.Status, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

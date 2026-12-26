@@ -13,8 +13,8 @@ func TestOpenKeepsDataAcrossRestarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := New(db).CreateMonitor(ctx, CreateMonitorParams{
-		Name: "Example", URL: "https://example.com", IntervalSeconds: 60,
+	want, err := New(db).CreateBook(ctx, CreateBookParams{
+		Title: "Momo", Author: "Michael Ende", Status: "read", Cover: "petrol",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +29,7 @@ func TestOpenKeepsDataAcrossRestarts(t *testing.T) {
 	}
 	defer db.Close()
 
-	got, err := New(db).GetMonitor(ctx, want.ID)
+	got, err := New(db).GetBook(ctx, want.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
