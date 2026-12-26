@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/store"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/store"
 )
 
 func Home(shelf Shelf) templ.Component {

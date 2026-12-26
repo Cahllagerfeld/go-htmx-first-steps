@@ -1,4 +1,4 @@
-# go-htmx
+# go-htmx-first-steps
 
 A bookshelf for your books at home, built with Go, [Echo](https://echo.labstack.com),
 [templ](https://templ.guide), [htmx](https://htmx.org),
@@ -24,7 +24,7 @@ classes you have since removed in `static/app.css`.
 To build a single self-contained binary:
 
 ```sh
-generate && go build -o bin/go-htmx .
+generate && go build -o bin/go-htmx-first-steps .
 ```
 
 The server listens on `localhost:8080`; set `ADDR` to change it. Data is stored

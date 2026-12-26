@@ -11,8 +11,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/server"
-	"github.com/Cahllagerfeld/go-htmx/internal/store"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/server"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/store"
 )
 
 //go:embed static

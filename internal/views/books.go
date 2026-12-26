@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/Cahllagerfeld/go-htmx/internal/store"
+	"github.com/Cahllagerfeld/go-htmx-first-steps/internal/store"
 )
 
 // A Status says where a book is on its way to being read.

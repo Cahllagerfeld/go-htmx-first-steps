@@ -1,4 +1,4 @@
-module github.com/Cahllagerfeld/go-htmx
+module github.com/Cahllagerfeld/go-htmx-first-steps
 
 go 1.27.4
 
